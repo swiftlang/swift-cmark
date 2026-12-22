@@ -292,6 +292,7 @@ static bool resolve_reference_link_definitions(
 		cmark_parser *parser,
                 cmark_node *b) {
   bufsize_t pos;
+  int lines = 0;
   cmark_strbuf *node_content = &b->content;
   cmark_chunk chunk = {node_content->ptr, node_content->size, 0};
   while ((chunk.len && chunk.data[0] == '[' &&
@@ -299,11 +300,19 @@ static bool resolve_reference_link_definitions(
          (chunk.len && chunk.data[0] == '^' && chunk.data[1] == '[' &&
             (pos = cmark_parse_reference_attributes_inline(parser->mem, &chunk, parser->refmap)))) {
 
+    // A definition can span several source lines, including its title.
+    for (bufsize_t i = 0; i < pos; ++i) {
+      if (chunk.data[i] == '\n')
+        ++lines;
+    }
     chunk.data += pos;
     chunk.len -= pos;
   }
   cmark_strbuf_drop(node_content, (node_content->size - chunk.len));
-  return !is_blank(&b->content, 0);
+  if (is_blank(&b->content, 0))
+    return false;
+  b->start_line += lines;
+  return true;
 }
 
 static cmark_node *finalize(cmark_parser *parser, cmark_node *b) {
