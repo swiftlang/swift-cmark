@@ -323,8 +323,6 @@ static cmark_node *finalize(cmark_parser *parser, cmark_node *b) {
     b->end_line = parser->line_number;
     b->end_column = parser->last_line_length;
   } else if (S_type(b) == CMARK_NODE_DOCUMENT ||
-             (S_type(b) == CMARK_NODE_CODE_BLOCK && b->as.code.fenced) ||
-             (S_type(b) == CMARK_NODE_HEADING && b->as.heading.setext) ||
              (parser->line_number - 1 < b->end_line)) {
     b->end_line = parser->line_number;
     b->end_column = parser->curline.size;
@@ -1014,6 +1012,9 @@ static bool parse_code_block_prefix(cmark_parser *parser, cmark_chunk *input,
       // the end of a line, we can stop processing it:
       *should_continue = false;
       S_advance_offset(parser, input, matched, false);
+      // The block ends on this line, not on the line that happens to be
+      // current whenever it is finalized.
+      container->end_line = parser->line_number;
       parser->current = finalize(parser, container);
     } else {
       // skip opt. spaces of fence parser->offset
