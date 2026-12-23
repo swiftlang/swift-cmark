@@ -1481,6 +1481,29 @@ static void strikethrough_multiline_sourcepos(test_batch_runner *runner) {
   cmark_parser_free(parser);
 }
 
+static void setext_heading_sourcepos(test_batch_runner *runner) {
+  // A setext heading is finalized when the block after it begins, not on its
+  // own underline, so its end position used to be taken from that later block.
+  static const char markdown[] = "Heading\n---\nA paragraph.\n";
+
+  cmark_node *doc = cmark_parse_document(markdown, sizeof(markdown) - 1,
+                                         CMARK_OPT_DEFAULT);
+  char *xml = cmark_render_xml(doc, CMARK_OPT_DEFAULT | CMARK_OPT_SOURCEPOS);
+  STR_EQ(runner, xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+         "<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n"
+         "<document sourcepos=\"1:1-3:12\" xmlns=\"http://commonmark.org/xml/1.0\">\n"
+         "  <heading sourcepos=\"1:1-2:3\" level=\"2\">\n"
+         "    <text sourcepos=\"1:1-1:7\" xml:space=\"preserve\">Heading</text>\n"
+         "  </heading>\n"
+         "  <paragraph sourcepos=\"3:1-3:12\">\n"
+         "    <text sourcepos=\"3:1-3:12\" xml:space=\"preserve\">A paragraph.</text>\n"
+         "  </paragraph>\n"
+         "</document>\n",
+         "setext heading sourcepos ends on its underline");
+  free(xml);
+  cmark_node_free(doc);
+}
+
 static void compare_table_spans_html(test_batch_runner *runner, const char *markdown, bool use_ditto,
                                      const char *expected_html, const char *msg) {
   int options = CMARK_OPT_TABLE_SPANS;
@@ -1672,6 +1695,7 @@ int main() {
   verify_custom_attributes_node_with_footnote(runner);
   parser_interrupt(runner);
   strikethrough_multiline_sourcepos(runner);
+  setext_heading_sourcepos(runner);
   table_spans(runner);
 
   test_print_summary(runner);
