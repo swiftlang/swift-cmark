@@ -355,6 +355,16 @@ Footnotes interacting with strikethrough should not lead to a use-after-free pt2
 <p>[^~~is~~1]</p>
 ````````````````````````````````
 
+A caret written as an entity should not start a footnote reference, or lead to a use-after-free
+
+```````````````````````````````` example footnotes autolink strikethrough table
+[&Hat;abc] [&#94;abc *x*]
+
+[^abc]: note
+.
+<p>[^abc] [^abc <em>x</em>]</p>
+````````````````````````````````
+
 Adjacent unused footnotes definitions should not lead to a use after free
 
 ```````````````````````````````` example footnotes autolink strikethrough table
