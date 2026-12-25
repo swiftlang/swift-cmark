@@ -62,6 +62,7 @@ void cmark_reference_create_attributes(cmark_map *map, cmark_chunk *label,
   ref->attributes = cmark_clean_attributes(map->mem, attributes);
   ref->entry.age = map->size;
   ref->entry.next = map->refs;
+  ref->entry.size = ref->attributes.len;
   
   map->refs = (cmark_map_entry *)ref;
   map->size++;
