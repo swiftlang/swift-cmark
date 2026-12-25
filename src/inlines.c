@@ -1393,7 +1393,10 @@ noMatch:
     // look back to the opening '[', and skip ahead to the next character
     // if we're looking at a '[^' sequence, and there is other text or nodes
     // after the ^, let's call it a footnote reference.
-    if ((literal->len > 0 && literal->data[0] == '^') && (literal->len > 1 || opener->inl_text->next->next)) {
+    // the '^' also has to be in the source text itself, and not come from an
+    // entity such as `&Hat;`.
+    if (opener->position < initial_pos - 2 && subj->input.data[opener->position] == '^' &&
+        (literal->len > 0 && literal->data[0] == '^') && (literal->len > 1 || opener->inl_text->next->next)) {
 
       // Before we got this far, the `handle_close_bracket` function may have
       // advanced the current state beyond our footnote's actual closing
@@ -1408,22 +1411,12 @@ noMatch:
       int fnref_end_column = subj->pos + subj->column_offset + subj->block_offset;
       int fnref_start_column = opener->inl_text->start_column;
 
-      // any given node delineates a substring of the line being processed,
-      // with the remainder of the line being pointed to thru its 'literal'
-      // struct member.
-      // here, we copy the literal's pointer, moving it past the '^' character
-      // for a length equal to the size of footnote reference text.
-      // i.e. end_col minus start_col, minus the [ and the ^ characters
-      //
-      // this copies the footnote reference string, even if between the
-      // `opener` and the subject's current position there are other nodes
-      //
-      // (first, check for underflows)
-      if ((fnref_start_column + 2) <= fnref_end_column) {
-        fnref->as.literal = cmark_chunk_dup(literal, 1, (fnref_end_column - fnref_start_column) - 2);
-      } else {
-        fnref->as.literal = cmark_chunk_dup(literal, 1, 0);
-      }
+      // Take the label straight from the source text, between the '^' and the
+      // closing bracket. The first text node's literal can't be used for this:
+      // it may own a separate, shorter buffer (e.g. when the '^' was written as
+      // an entity), and that buffer is freed along with the node below.
+      bufsize_t label_start = opener->position + 1;
+      fnref->as.literal = cmark_chunk_dup(&subj->input, label_start, initial_pos - 1 - label_start);
 
       fnref->start_line = fnref->end_line = subj->line;
       fnref->start_column = fnref_start_column;
