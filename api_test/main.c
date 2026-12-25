@@ -1379,11 +1379,35 @@ static void verify_custom_attributes_footnote_mixed_content(test_batch_runner *r
   cmark_node_free(doc);
 }
 
+static void verify_custom_attributes_footnote_expansion_limit(test_batch_runner *runner) {
+  // References to attributes count towards the same expansion limit as link
+  // references: 100000 bytes for a small document like this one.
+  enum { ATTRIBUTES_LEN = 1000, REFERENCES = 200, EXPECTED = 100 };
+  cmark_strbuf markdown = CMARK_BUF_INIT(cmark_get_default_mem_allocator());
+  cmark_strbuf_puts(&markdown, "^[x]: ");
+  for (int i = 0; i < ATTRIBUTES_LEN; i++)
+    cmark_strbuf_putc(&markdown, 'a');
+  cmark_strbuf_puts(&markdown, "\n\n");
+  for (int i = 0; i < REFERENCES; i++)
+    cmark_strbuf_puts(&markdown, "^[t][x] ");
+
+  cmark_node *doc = cmark_parse_document(cmark_strbuf_cstr(&markdown), cmark_strbuf_len(&markdown), CMARK_OPT_DEFAULT);
+  int expanded = 0;
+  for (cmark_node *node = cmark_node_first_child(cmark_node_first_child(doc)); node; node = cmark_node_next(node))
+    if (cmark_node_get_type(node) == CMARK_NODE_ATTRIBUTE)
+      expanded++;
+  INT_EQ(runner, expanded, EXPECTED, "attribute references should stop expanding at the limit");
+
+  cmark_node_free(doc);
+  cmark_strbuf_free(&markdown);
+}
+
 static void verify_custom_attributes_node_with_footnote(test_batch_runner *runner) {
   verify_custom_attributes_footnote_basic(runner);
   verify_custom_attributes_footnote_multiple_footnotes(runner);
   verify_custom_attributes_footnote_reuse(runner);
   verify_custom_attributes_footnote_mixed_content(runner);
+  verify_custom_attributes_footnote_expansion_limit(runner);
 }
 
 typedef void (*reentrant_call_func) (void);
